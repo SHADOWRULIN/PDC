@@ -45,7 +45,7 @@ The original recipe demonstrates elementary usage of `threading.Semaphore` with 
 ---
 
 ## 4. How to Run
-Ensure Python 3.8+ is installed on your machine:
+Ensure Python 3.10+ is installed on your machine:
 
 ```bash
 cd "Chapter 2"

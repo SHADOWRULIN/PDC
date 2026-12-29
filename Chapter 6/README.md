@@ -22,7 +22,7 @@ In distributed computing, clients and worker nodes communicate over a network ra
    - Validates JSON shape, numeric types (rejecting booleans), and range limits (`0 <= n <= 2,000,000`).
    - Returns structured error JSON (`{"ok": false, "error": "..."}`) on invalid requests such as `unknown_op` without crashing the server.
 4. **Concurrent Client & Latency Telemetry**
-   - Dispatches parallel RPC calls via `ThreadPoolExecutor(max_workers=4)`, measures round-trip latency in milliseconds, and asserts exact expected outputs (including closed-form sum-of-squares verification).
+   - Dispatches parallel task requests via `ThreadPoolExecutor(max_workers=4)`, measures round-trip latency in milliseconds, and asserts exact expected outputs (including closed-form sum-of-squares verification).
 5. **Flexible Run Modes (`demo`, `server`, `client`)**
    - `--mode demo` launches the server on an OS-assigned free port and executes the full verified test batch in one command.
    - `--mode server` and `--mode client` run separately across two terminals or across two machines on the same LAN (`--host 0.0.0.0`).
@@ -68,7 +68,7 @@ python distributed_socket_task_server.py --mode client --host 127.0.0.1 --port 6
 - `ID 4 | square_sum | OK  | ... | 41666791666750000`
 - `ID 5 | unknown_op | ERR | ... | Unknown task: unknown_op`
 - `ID 6 | metrics    | OK  | ... | total=5 ok=4 failed=1`
-- `Status : All distributed RPC responses and server metrics verified.`
+- `Status : All distributed task responses and server metrics verified.`
 
 ---
 

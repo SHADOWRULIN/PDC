@@ -45,7 +45,7 @@ Because separate OS processes maintain completely isolated memory spaces, they c
 
 ## 4. How to Run
 
-Ensure Python 3.8+ is installed, then run the script from your terminal:
+Ensure Python 3.10+ is installed, then run the script from your terminal:
 
 ```bash
 cd "PDC/Chapter 3"

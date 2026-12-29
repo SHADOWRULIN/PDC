@@ -139,6 +139,9 @@ def main():
     for c in consumers:
         c.join()
 
+    task_queue.close()
+    task_queue.join_thread()
+
     elapsed = time.time() - start_time
     print("=" * 84)
     print(f"All processes completed cleanly in {elapsed:.2f} seconds.")
