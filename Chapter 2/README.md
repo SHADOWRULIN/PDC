@@ -20,7 +20,7 @@ The original recipe demonstrates elementary usage of `threading.Semaphore` with 
 3. **Graceful Shutdown Protocol:**
    - Used `threading.Event()` combined with a timed acquire pattern on semaphores to eliminate thread hangs and deadlocks upon task completion.
 4. **Diagnostic Logging:**
-   - Added microsecond-accurate timestamped tracing showing thread IDs, operations performed, and live buffer capacity states.
+   - Added millisecond-accurate timestamped tracing showing thread names, operations performed, and live buffer capacity states.
 
 ---
 
@@ -34,7 +34,7 @@ The original recipe demonstrates elementary usage of `threading.Semaphore` with 
 ▼ (Acquire empty_slots)
 ┌────────────────────────────────────────────────────────┐
 │             MUTEX LOCK (buffer_lock)                   │
-│   Shared Circular Buffer [Capacity: 5 Elements]        │
+│   Shared Bounded FIFO Buffer [Capacity: 5 Elements]    │
 └────────────────────────────────────────────────────────┘
 ▲ (Release empty_slots)
 │

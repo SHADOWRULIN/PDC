@@ -70,7 +70,11 @@ def consumer(consumer_id: int):
     thread_name = f"Consumer-{consumer_id}"
     log_event(thread_name, "STARTED", "Worker thread initialized.")
 
-    while not shutdown_event.is_set() or len(buffer) > 0:
+    while True:
+        with buffer_lock:
+            if shutdown_event.is_set() and len(buffer) == 0:
+                break
+
         # Attempt to acquire an available item with a timeout to prevent deadlocks on exit
         acquired = full_slots.acquire(timeout=0.5)
         if not acquired:
