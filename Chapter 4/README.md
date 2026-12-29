@@ -39,6 +39,7 @@ Unlike thread-based programs (shared memory) or single-machine `multiprocessing`
 ---
 
 ## 4. Prerequisites & How to Run
+- **Python 3.10+** (required for `X | Y` union type syntax)
 
 ### Prerequisites (Windows)
 1. Download and install the standalone **Microsoft MPI (MS-MPI)** runtime (`msmpisetup.exe`) from the Microsoft Download Center or Microsoft's GitHub releases (no Microsoft Store or `winget` needed), then restart VS Code so `mpiexec` is added to `PATH`.

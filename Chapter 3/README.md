@@ -5,23 +5,23 @@
 ---
 
 ## 1. Overview
-This project is an academic submission for the **Parallel & Distributed Computing** course, adapted from the **Using a queue to exchange data** recipe (`communicating_with_queue.py`) in **Chapter 3** of the *Python Parallel Programming Cookbook (Second Edition)* by Packt Publishing[cite: 314, 317].
+This project is an academic submission for the **Parallel & Distributed Computing** course, adapted from the **Using a queue to exchange data** recipe (`communicating_with_queue.py`) in **Chapter 3** of the *Python Parallel Programming Cookbook (Second Edition)* by Packt Publishing.
 
-Because separate OS processes maintain completely isolated memory spaces, they cannot share variables directly like threads[cite: 258, 451]. This implementation demonstrates safe, multi-process data exchange using `multiprocessing.JoinableQueue`[cite: 317].
+Because separate OS processes maintain completely isolated memory spaces, they cannot share variables directly like threads. This implementation demonstrates safe, multi-process data exchange using `multiprocessing.JoinableQueue`.
 
 ---
 
 ## 2. Key Modifications & Enhancements
 1. **Bounded `JoinableQueue(maxsize=5)`:**
-   - Enforces a strict capacity limit so fast producers automatically block when the queue is full, preventing unbounded memory consumption[cite: 458].
-   - Uses `task_done()` and `join()` to ensure all queued tasks are fully processed before program termination[cite: 317, 458].
+   - Enforces a strict capacity limit so fast producers automatically block when the queue is full, preventing unbounded memory consumption.
+   - Uses `task_done()` and `join()` to ensure all queued tasks are fully processed before program termination.
 2. **Object-Oriented Process Subclassing:**
-   - Scaled from a single producer/consumer pair to **3 `ProducerProcess`** and **2 `ConsumerProcess`** workers inheriting from `multiprocessing.Process` and overriding `run()`[cite: 312, 458].
-   - Logs unique OS Process IDs (`os.getpid()`) to verify true multi-process execution across CPU cores[cite: 458].
+   - Scaled from a single producer/consumer pair to **3 `ProducerProcess`** and **2 `ConsumerProcess`** workers inheriting from `multiprocessing.Process` and overriding `run()`.
+   - Logs unique OS Process IDs (`os.getpid()`) to verify true multi-process execution across CPU cores.
 3. **Deterministic Poison-Pill Shutdown:**
-   - Replaced the original recipe's `queue.empty()` check (which can cause consumers to exit early if producers are slower) with explicit `None` sentinel values—one per consumer[cite: 316, 458].
+   - Replaced the original recipe's `queue.empty()` check (which can cause consumers to exit early if producers are slower) with explicit `None` sentinel values—one per consumer.
 4. **Synchronized Terminal Logging:**
-   - Added a `multiprocessing.Lock()` around `print()` statements with millisecond timestamps to prevent scrambled output across concurrent processes[cite: 321, 458].
+   - Added a `multiprocessing.Lock()` around `print()` statements with millisecond timestamps to prevent scrambled output across concurrent processes.
 
 ---
 

@@ -16,8 +16,17 @@ Coursework implementations in Python for **Parallel & Distributed Computing** at
 | **Chapter 3** | Process-Based Parallelism | [`Chapter 3/`](./Chapter%203) · `process_queue_producer_consumer.py` | Bounded `JoinableQueue` multi-process producer-consumer with poison-pill shutdown |
 | **Chapter 4** | Message Passing (`mpi4py`) | [`Chapter 4/`](./Chapter%204) · `mpi_collective_dataset_stats.py` | Combined `bcast`, `scatter`, `reduce`, and `gather` stats verified vs. sequential baseline |
 | **Chapter 5** | Asynchronous Programming | *Skipped* | Not covered in course syllabus |
-| **Chapter 6** | Distributed Python | [`Chapter 6/`](./Chapter%206) · `distributed_socket_task_server.py` | Multi-threaded TCP JSON-RPC task server, validation, and concurrent client |
+| **Chapter 6** | Distributed Python | [`Chapter 6/`](./Chapter%206) · `distributed_socket_task_server.py` | Multi-threaded TCP task server (custom newline-delimited JSON task protocol), validation, and concurrent client |
 | **Chapter 7** | Cloud Computing & Containers | [`Chapter 7/`](./Chapter%207) · `cloud_parallel_microservice.py` & `Dockerfile` | Stdlib parallel REST microservice (`/health`, `/ready`, `/metrics`, `/compute`) + non-root `Dockerfile` |
+
+---
+
+## Prerequisites
+
+- **Python 3.10+** (required for `X | Y` union type syntax)
+- **Chapters 2, 3, 6 & 7 (self-test):** Python standard library only (no `pip install` needed)
+- **Chapter 4:** Microsoft MPI (`mpiexec`) + `mpi4py`
+- **Chapter 7 (container build, optional):** Docker
 
 ---
 

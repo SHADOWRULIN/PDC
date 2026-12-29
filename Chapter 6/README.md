@@ -1,18 +1,18 @@
 # Parallel & Distributed Computing – Assignment (Chapter 6)
 **Topic:** Distributed Python (Sockets & Remote Task Dispatch)  
-**Implementation:** Multi-Threaded TCP JSON-RPC Task Server & Concurrent Client
+**Implementation:** Multi-Threaded TCP Task Server & Concurrent Client (Custom JSON Protocol)
 
 ---
 
 ## 1. Overview
 This project is an academic submission for the **Parallel & Distributed Computing (PDC)** course, adapted from the distributed Python concepts (socket communication and remote worker task execution) in the *Python Parallel Programming Cookbook (Second Edition)* by Packt Publishing.
 
-In distributed computing, clients and worker nodes communicate over a network rather than sharing local memory. This implementation replaces raw single-client byte echoing with a structured, newline-delimited **JSON-RPC task server** and a concurrent client dispatcher using Python's standard library only (no external broker such as Redis or RabbitMQ required).
+In distributed computing, clients and worker nodes communicate over a network rather than sharing local memory. This implementation replaces raw single-client byte echoing with a structured, **custom newline-delimited JSON task protocol** server and a concurrent client dispatcher using Python's standard library only (no external broker such as Redis or RabbitMQ required).
 
 ---
 
 ## 2. Key Modifications & Enhancements
-1. **Structured JSON-RPC Protocol**
+1. **Custom Newline-Delimited JSON Task Protocol**
    - Supports four task types over TCP: `ping`, `square_sum`, `stats`, and `server_metrics`, using newline-delimited UTF-8 JSON framing.
    - Correlates responses with `request_id`, `handled_by` worker thread name, and `server_pid`.
 2. **Multi-Threaded Server with Thread-Safe Metrics**
@@ -34,7 +34,7 @@ In distributed computing, clients and worker nodes communicate over a network ra
 | Feature | Basic TCP Socket Demo | Modified Implementation |
 | :--- | :--- | :--- |
 | Concurrency | Handles 1 client sequentially | Multi-threaded server + `ThreadPoolExecutor` client |
-| Message format | Raw text / byte echo | Newline-delimited JSON-RPC with task routing & IDs |
+| Message format | Raw text / byte echo | Custom newline-delimited JSON task protocol with task routing & IDs |
 | Error handling | Crashes on bad input | Validation + structured JSON error replies |
 | Observability | Minimal print output | Thread names, PIDs, RTT latency (ms), shared metrics |
 | Verification | Manual inspection | Automated `assert` checks + closed-form math check |

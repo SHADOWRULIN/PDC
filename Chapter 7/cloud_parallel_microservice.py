@@ -181,7 +181,11 @@ class CloudAPIHandler(BaseHTTPRequestHandler):
         pool = srv.process_pool if mode == "process" else srv.thread_pool
 
         t0 = time.perf_counter()
-        partials = list(pool.map(compute_square_sum_range, ranges))
+        try:
+            partials = list(pool.map(compute_square_sum_range, ranges))
+        except Exception as exc:
+            self._send_json(500, {"error": f"Parallel execution failed: {exc}"})
+            return
         total = sum(partials)
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
 

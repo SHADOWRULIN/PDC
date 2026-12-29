@@ -6,12 +6,13 @@ Adapted from: Socket-based communication and distributed task concepts in
               Python Parallel Programming Cookbook (2nd Edition - Packt)
 
 Key Modifications over basic single-client socket echo examples:
-1. Newline-delimited JSON-RPC framing for structured distributed tasks:
+1. Custom newline-delimited JSON task protocol for structured tasks:
    ping, square_sum, stats, and server_metrics.
 2. Multi-threaded server spawning one worker thread per incoming connection
-   with Lock-protected shared metrics (requests served, succeeded, failed,
-   active connections, and server uptime).
-3. Input validation and structured error responses so malformed requests
+   with bounded connection limits, socket timeouts, and Lock-protected shared
+   metrics (requests served, succeeded, failed, active connections, uptime).
+3. Strict input validation (rejecting booleans, floats for integer fields,
+   NaN, and Infinity) and structured error responses so malformed requests
    never crash worker threads or the listener loop.
 4. Concurrent client using ThreadPoolExecutor to dispatch parallel requests
    and report worker thread names, server PID, and round-trip latency (ms).
@@ -29,12 +30,15 @@ import argparse
 import concurrent.futures
 from dataclasses import dataclass, field
 import json
+import math
 import os
 import socket
 import sys
 import threading
 import time
 
+CLIENT_SOCKET_TIMEOUT_S = 30.0
+MAX_ACTIVE_CONNECTIONS = 16
 MAX_SQUARE_SUM_N = 2_000_000
 MAX_CLIENT_WORKERS = 4
 DEFAULT_HOST = "127.0.0.1"
@@ -89,21 +93,25 @@ def process_task(payload: dict, metrics: ServerMetrics) -> dict:
 
     if task == "square_sum":
         raw_n = payload["n"]
-        if isinstance(raw_n, bool):
-            raise ValueError("n must be an integer, not a boolean")
-        n = int(raw_n)
-        if not (0 <= n <= MAX_SQUARE_SUM_N):
+        if isinstance(raw_n, bool) or not isinstance(raw_n, int):
+            raise ValueError("n must be an integer (not a float or boolean)")
+        if not (0 <= raw_n <= MAX_SQUARE_SUM_N):
             raise ValueError(f"n must be between 0 and {MAX_SQUARE_SUM_N:,}")
-        result = sum(i * i for i in range(1, n + 1))
-        return {"ok": True, "n": n, "result": result}
+        result = sum(i * i for i in range(1, raw_n + 1))
+        return {"ok": True, "n": raw_n, "result": result}
 
     if task == "stats":
         raw_nums = payload["numbers"]
         if not isinstance(raw_nums, list) or not raw_nums:
             raise ValueError("numbers must be a non-empty list")
-        if any(isinstance(x, bool) for x in raw_nums):
-            raise ValueError("numbers cannot contain booleans")
-        nums = [float(x) for x in raw_nums]
+        nums: list[float] = []
+        for x in raw_nums:
+            if isinstance(x, bool):
+                raise ValueError("numbers cannot contain booleans")
+            val = float(x)
+            if not math.isfinite(val):
+                raise ValueError("numbers must be finite values (no NaN or Infinity)")
+            nums.append(val)
         total = sum(nums)
         return {
             "ok": True,
@@ -125,10 +133,12 @@ def handle_client(
     conn: socket.socket,
     addr: tuple[str, int],
     metrics: ServerMetrics,
+    conn_slots: threading.BoundedSemaphore,
     verbose: bool = True,
 ) -> None:
     """Serve newline-delimited JSON requests for one connected client."""
     thread_name = threading.current_thread().name
+    conn.settimeout(CLIENT_SOCKET_TIMEOUT_S)
     metrics.change_connections(1)
     try:
         with conn, conn.makefile("r", encoding="utf-8", newline="\n") as reader:
@@ -159,6 +169,7 @@ def handle_client(
             print(f"[Server] socket error with {addr}: {exc}")
     finally:
         metrics.change_connections(-1)
+        conn_slots.release()
         if verbose:
             print(f"[Server] disconnected {addr}")
 
@@ -173,6 +184,7 @@ def run_server(
 ) -> None:
     """Listen for TCP clients and dispatch each socket to a worker thread."""
     metrics = ServerMetrics()
+    conn_slots = threading.BoundedSemaphore(MAX_ACTIVE_CONNECTIONS)
     worker_threads: list[threading.Thread] = []
     worker_seq = 0
 
@@ -199,17 +211,33 @@ def run_server(
                 except TimeoutError:
                     continue
 
+                if not conn_slots.acquire(blocking=False):
+                    try:
+                        conn.sendall(
+                            b'{"ok": false, "error": "Server busy: max connections reached"}\n'
+                        )
+                    except OSError:
+                        pass
+                    finally:
+                        conn.close()
+                    continue
+
+                worker_threads = [t for t in worker_threads if t.is_alive()]
                 worker_seq += 1
                 if verbose:
                     print(f"[Server] connected {addr} -> Worker-{worker_seq}")
                 t = threading.Thread(
                     target=handle_client,
-                    args=(conn, addr, metrics, verbose),
+                    args=(conn, addr, metrics, conn_slots, verbose),
                     name=f"Worker-{worker_seq}",
                     daemon=True,
                 )
                 worker_threads.append(t)
-                t.start()
+                try:
+                    t.start()
+                except RuntimeError:
+                    conn_slots.release()
+                    conn.close()
         except KeyboardInterrupt:
             print("\n[Server] shutdown requested (Ctrl+C).")
         finally:
@@ -242,7 +270,7 @@ def send_task(
 
 
 def run_client(host: str, port: int, strict_metrics: bool = False) -> None:
-    """Dispatch a concurrent batch of RPC tasks and verify every response."""
+    """Dispatch a concurrent batch of JSON tasks and verify every response."""
     tasks = [
         {"id": 1, "task": "ping"},
         {"id": 2, "task": "square_sum", "n": 200_000},
@@ -251,8 +279,10 @@ def run_client(host: str, port: int, strict_metrics: bool = False) -> None:
         {"id": 5, "task": "unknown_op"},  # Intentional invalid task check
     ]
 
-    print(f"[Client] dispatching {len(tasks)} tasks to {host}:{port} "
-          f"(workers={MAX_CLIENT_WORKERS})")
+    print(
+        f"[Client] dispatching {len(tasks)} tasks to {host}:{port} "
+        f"(workers={MAX_CLIENT_WORKERS})"
+    )
     results_by_id: dict[int, tuple[dict, float]] = {}
 
     try:
@@ -267,7 +297,9 @@ def run_client(host: str, port: int, strict_metrics: bool = False) -> None:
                 resp, ms = future.result()
                 results_by_id[task["id"]] = (resp, ms)
 
-        metrics_resp, metrics_ms = send_task(host, port, {"id": 6, "task": "server_metrics"})
+        metrics_resp, metrics_ms = send_task(
+            host, port, {"id": 6, "task": "server_metrics"}
+        )
     except OSError as exc:
         print(f"[Client] could not reach server at {host}:{port} ({exc}).")
         print("[Client] Start the server first (--mode server) or run --mode demo.")
@@ -313,7 +345,7 @@ def run_client(host: str, port: int, strict_metrics: bool = False) -> None:
         assert metrics_resp["succeeded"] >= 4
         assert metrics_resp["failed"] >= 1
 
-    print("Status : All distributed RPC responses and server metrics verified.")
+    print("Status : All distributed task responses and server metrics verified.")
 
 
 def run_demo(host: str) -> None:
@@ -341,7 +373,7 @@ def run_demo(host: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Distributed TCP JSON-RPC Task Server & Client (PDC Chapter 6)"
+        description="Distributed TCP JSON Task Server & Client (PDC Chapter 6)"
     )
     parser.add_argument(
         "--mode",
